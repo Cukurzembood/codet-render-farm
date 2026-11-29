@@ -1,0 +1,66 @@
+name: blender-ep1-part1
+
+on:
+  push:
+    paths:
+      - "blender-v3/scene_ep1.py"
+      - ".github/workflows/blender-ep1-part1.yml"
+  workflow_dispatch:
+
+jobs:
+  render:
+    timeout-minutes: 350
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-4.2
+          key: blender-4.2.3-linux-x64
+      - name: Install Blender
+        run: |
+          if [ ! -x ~/blender-4.2/blender ]; then
+            curl -sL -o /tmp/blender.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz \
+              || curl -sL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+            mkdir -p ~/blender-4.2
+            tar -xf /tmp/blender.tar.xz -C ~/blender-4.2 --strip-components=1
+          fi
+          ~/blender-4.2/blender --version
+      - name: Render slice ${{ matrix.slice }}
+        env:
+          SLICE_INDEX: ${{ matrix.slice }}
+          SLICE_TOTAL: 20
+          EP1_PART: 1
+          OUT_DIR: ${{ github.workspace }}/out
+        run: ~/blender-4.2/blender -b --python blender-v3/scene_ep1.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e1aframes-${{ matrix.slice }}
+          path: out/*.png
+          if-no-files-found: error
+
+  collect:
+    timeout-minutes: 30
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e1aframes-*
+          path: frames
+          merge-multiple: true
+      - name: Zip frames and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls frames | head; ls frames | wc -l
+          zip -j codet-ep1-part1-frames.zip frames/*.png
+          gh release create codet-ep1-a --repo ${{ github.repository }} -t "Krakatau-2 Ep.1 frames part 1" -n "20-lane Blender Ep.1 render part 1" || true
+          gh release upload codet-ep1-a codet-ep1-part1-frames.zip --repo ${{ github.repository }} --clobber
