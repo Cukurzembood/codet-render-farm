@@ -1,0 +1,37 @@
+name: collect-ep1b2
+on:
+  push:
+    paths: ['.github/workflows/collect-ep1b2.yml']
+  workflow_dispatch:
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifacts from Ep.1 part2 V2 run 46356354052
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p frames
+          gh run download 46356354052 --pattern "e1bframes-*" --dir frames
+          find frames -name "*.png" -exec mv {} frames/ \;
+          find frames -type d -empty -delete
+          ls frames/*.png | wc -l
+      - name: Zip split under 2 GiB and publish release codet-ep1-b
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test $(ls frames/*.png | wc -l) -eq 2000
+          cd frames
+          ls *.png | sort > ../all.txt
+          head -n 1000 ../all.txt > ../part1.txt
+          tail -n +1001 ../all.txt > ../part2.txt
+          zip -q ../codet-ep1-part2-frames-v2-1.zip -@ < ../part1.txt
+          zip -q ../codet-ep1-part2-frames-v2-2.zip -@ < ../part2.txt
+          cd ..
+          ls -la codet-ep1-part2-frames-v2-*.zip
+          gh release view codet-ep1-b >/dev/null 2>&1 || gh release create codet-ep1-b --title "Codet Ep.1 part 2 frames" --notes "Frames 2106-4210 (2 zips, split under the 2 GiB asset limit)"
+          gh release upload codet-ep1-b codet-ep1-part2-frames-v2-1.zip codet-ep1-part2-frames-v2-2.zip --clobber
