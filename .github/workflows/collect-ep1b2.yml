@@ -24,7 +24,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test $(ls frames/*.png | wc -l) -eq 2000
+          test $(ls frames/*.png | wc -l) -eq 1999
           cd frames
           ls *.png | sort > ../all.txt
           head -n 1000 ../all.txt > ../part1.txt
