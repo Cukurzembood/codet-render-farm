@@ -1,0 +1,73 @@
+name: blender-ep2-part1
+
+on:
+  push:
+    paths:
+      - "blender-v3/scene_ep2.py"
+      - ".github/workflows/blender-ep2-part1.yml"
+  workflow_dispatch:
+
+jobs:
+  render:
+    timeout-minutes: 350
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-4.2
+          key: blender-4.2.3-linux-x64
+      - name: Install Blender
+        run: |
+          if [ ! -x ~/blender-4.2/blender ]; then
+            curl -sL -o /tmp/blender.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz \
+              || curl -sL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+            mkdir -p ~/blender-4.2
+            tar -xf /tmp/blender.tar.xz -C ~/blender-4.2 --strip-components=1
+          fi
+          ~/blender-4.2/blender --version
+      - name: Render slice ${{ matrix.slice }}
+        env:
+          SLICE_INDEX: ${{ matrix.slice }}
+          SLICE_TOTAL: 20
+          EP2_PART: 1
+          OUT_DIR: ${{ github.workspace }}/out
+        run: ~/blender-4.2/blender -b --python blender-v3/scene_ep2.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2aframes-${{ matrix.slice }}
+          path: out/*.png
+          if-no-files-found: error
+
+  collect:
+    timeout-minutes: 30
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2aframes-*
+          path: frames
+          merge-multiple: true
+      - name: Zip split under 2 GiB and publish release codet-ep2-a
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd frames
+          ls *.png | sort > ../all.txt
+          N=$(wc -l < ../all.txt); H=$(( (N + 1) / 2 ))
+          head -n $H ../all.txt > ../h1.txt
+          tail -n +$((H + 1)) ../all.txt > ../h2.txt
+          zip -q ../codet-ep2-part1-frames-1.zip -@ < ../h1.txt
+          zip -q ../codet-ep2-part1-frames-2.zip -@ < ../h2.txt
+          cd ..
+          ls -la codet-ep2-part1-frames-*.zip
+          gh release view codet-ep2-a >/dev/null 2>&1 || gh release create codet-ep2-a -t "Krakatau-2 Ep.2 frames part 1" -n "20-lane Blender Ep.2 render part 1 (2 zips, split under the 2 GiB asset limit)"
+          gh release upload codet-ep2-a codet-ep2-part1-frames-1.zip codet-ep2-part1-frames-2.zip --clobber
