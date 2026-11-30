@@ -1,0 +1,31 @@
+name: collect-ep1a
+on:
+  push:
+    paths: ['.github/workflows/collect-ep1a.yml']
+  workflow_dispatch:
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifacts from Ep.1 part1 run 46292979814
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p frames
+          gh run download 46292979814 --pattern "e1aframes-*" --dir frames
+          find frames -name "*.png" -exec mv {} frames/ \;
+          find frames -type d -empty -delete
+          ls frames/*.png | wc -l
+      - name: Zip flat and publish release codet-ep1-a
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test $(ls frames/*.png | wc -l) -eq 2105
+          cd frames && zip -q ../codet-ep1-part1-frames.zip *.png && cd ..
+          ls -la codet-ep1-part1-frames.zip
+          gh release view codet-ep1-a >/dev/null 2>&1 || gh release create codet-ep1-a --title "Codet Ep.1 part 1 frames" --notes "Frames 1-2105"
+          gh release upload codet-ep1-a codet-ep1-part1-frames.zip --clobber
