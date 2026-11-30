@@ -20,12 +20,18 @@ jobs:
           find frames -name "*.png" -exec mv {} frames/ \;
           find frames -type d -empty -delete
           ls frames/*.png | wc -l
-      - name: Zip flat and publish release codet-ep1-a
+      - name: Zip split under 2 GiB and publish release codet-ep1-a
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test $(ls frames/*.png | wc -l) -eq 2105
-          cd frames && zip -q ../codet-ep1-part1-frames.zip *.png && cd ..
-          ls -la codet-ep1-part1-frames.zip
-          gh release view codet-ep1-a >/dev/null 2>&1 || gh release create codet-ep1-a --title "Codet Ep.1 part 1 frames" --notes "Frames 1-2105"
-          gh release upload codet-ep1-a codet-ep1-part1-frames.zip --clobber
+          cd frames
+          ls *.png | sort > ../all.txt
+          head -n 1053 ../all.txt > ../part1.txt
+          tail -n +1054 ../all.txt > ../part2.txt
+          zip -q ../codet-ep1-part1-frames-1.zip -@ < ../part1.txt
+          zip -q ../codet-ep1-part1-frames-2.zip -@ < ../part2.txt
+          cd ..
+          ls -la codet-ep1-part1-frames-*.zip
+          gh release view codet-ep1-a >/dev/null 2>&1 || gh release create codet-ep1-a --title "Codet Ep.1 part 1 frames" --notes "Frames 1-2105 (2 zips, split under the 2 GiB asset limit)"
+          gh release upload codet-ep1-a codet-ep1-part1-frames-1.zip codet-ep1-part1-frames-2.zip --clobber
