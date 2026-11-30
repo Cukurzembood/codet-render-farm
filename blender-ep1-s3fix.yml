@@ -1,0 +1,79 @@
+name: blender-ep1-s3fix
+# Re-render S3 tail frames 1101-1441 with the fixed camera path (S3 fix v2:
+# camera swings south from key 1100, ends (2.2,14.6,1.6) so no warga fills
+# the frame point-blank at 45.5-48s; local test frames 1200/1365/1404/1441
+# verified clean 30 Nov 2026 ~21:30 WIB after a raycast probe pass).
+# 8 lanes x ~43 frames. Collect publishes codet-ep1-s3fix-frames.zip (341 PNG)
+# to release codet-ep1-s3fix.
+on:
+  push:
+    paths: ['.github/workflows/blender-ep1-s3fix.yml']
+  workflow_dispatch:
+jobs:
+  render:
+    timeout-minutes: 300
+    strategy:
+      matrix:
+        lane: [0, 1, 2, 3, 4, 5, 6, 7]
+      fail-fast: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-4.2
+          key: blender-4.2.3-linux-x64
+      - name: Install Blender
+        run: |
+          if [ ! -x ~/blender-4.2/blender ]; then
+            curl -sL -o /tmp/blender.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz \
+              || curl -sL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+            mkdir -p ~/blender-4.2
+            tar -xf /tmp/blender.tar.xz -C ~/blender-4.2 --strip-components=1
+          fi
+          ~/blender-4.2/blender --version
+      - name: Render S3 fix lane
+        env:
+          OUT_DIR: ${{ github.workspace }}/out
+        run: |
+          START=$((1101 + ${{ matrix.lane }} * 43))
+          END=$((START + 42))
+          if [ $END -gt 1441 ]; then END=1441; fi
+          echo "lane ${{ matrix.lane }}: frames $START-$END"
+          EP1_RANGE="$START-$END" ~/blender-4.2/blender -b --python blender-v3/scene_ep1.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e1s3fix-${{ matrix.lane }}
+          path: out/*.png
+          if-no-files-found: error
+
+  collect:
+    timeout-minutes: 30
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download S3 fix artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p frames
+          gh run download ${{ github.run_id }} --pattern "e1s3fix-*" --dir frames
+          find frames -name "*.png" -exec mv {} frames/ \;
+          find frames -type d -empty -delete
+          ls frames/*.png | wc -l
+      - name: Zip and publish release codet-ep1-s3fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test $(ls frames/*.png | wc -l) -eq 341
+          cd frames
+          zip -q ../codet-ep1-s3fix-frames.zip *.png
+          cd ..
+          ls -la codet-ep1-s3fix-frames.zip
+          gh release view codet-ep1-s3fix >/dev/null 2>&1 || gh release create codet-ep1-s3fix --title "Krakatau-2 Ep.1 S3 fix frames" --notes "341 frames (1101-1441) with fixed S3 camera path"
+          gh release upload codet-ep1-s3fix codet-ep1-s3fix-frames.zip --clobber
