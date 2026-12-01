@@ -1,0 +1,97 @@
+name: collect-ep2
+on:
+  push:
+    paths: ['.github/workflows/collect-ep2.yml']
+  workflow_dispatch:
+jobs:
+  collect-a:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifacts from Ep.2 part1 run 46468200886
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p frames
+          gh run download 46468200886 --pattern "e2aframes-*" --dir frames
+          find frames -name "*.png" -exec mv {} frames/ \;
+          find frames -type d -empty -delete
+          ls frames/*.png | wc -l
+      - name: Zip split under 2 GiB and publish release codet-ep2-a
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test $(ls frames/*.png | wc -l) -eq 1935
+          cd frames
+          ls *.png | sort > ../all.txt
+          N=$(wc -l < ../all.txt); H=$(( (N + 1) / 2 ))
+          head -n $H ../all.txt > ../h1.txt
+          tail -n +$((H + 1)) ../all.txt > ../h2.txt
+          zip -q ../codet-ep2-part1-frames-1.zip -@ < ../h1.txt
+          zip -q ../codet-ep2-part1-frames-2.zip -@ < ../h2.txt
+          cd ..
+          ls -la codet-ep2-part1-frames-*.zip
+          gh release view codet-ep2-a >/dev/null 2>&1 || gh release create codet-ep2-a --title "Krakatau-2 Ep.2 frames part 1" --notes "Frames 1-2037 minus segfaulted slice 307-408 (1935 frames, 2 zips, split under the 2 GiB asset limit)"
+          gh release upload codet-ep2-a codet-ep2-part1-frames-1.zip codet-ep2-part1-frames-2.zip --clobber
+  collect-b:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifacts from Ep.2 part2 run 46468369128
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p frames
+          gh run download 46468369128 --pattern "e2bframes-*" --dir frames
+          find frames -name "*.png" -exec mv {} frames/ \;
+          find frames -type d -empty -delete
+          ls frames/*.png | wc -l
+      - name: Zip split under 2 GiB and publish release codet-ep2-b
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test $(ls frames/*.png | wc -l) -eq 1833
+          cd frames
+          ls *.png | sort > ../all.txt
+          N=$(wc -l < ../all.txt); H=$(( (N + 1) / 2 ))
+          head -n $H ../all.txt > ../h1.txt
+          tail -n +$((H + 1)) ../all.txt > ../h2.txt
+          zip -q ../codet-ep2-part2-frames-1.zip -@ < ../h1.txt
+          zip -q ../codet-ep2-part2-frames-2.zip -@ < ../h2.txt
+          cd ..
+          ls -la codet-ep2-part2-frames-*.zip
+          gh release view codet-ep2-b >/dev/null 2>&1 || gh release create codet-ep2-b --title "Krakatau-2 Ep.2 frames part 2" --notes "Frames 2038-4074 minus segfaulted slices 2956-3057, 3670-3771 (1833 frames, 2 zips, split under the 2 GiB asset limit)"
+          gh release upload codet-ep2-b codet-ep2-part2-frames-1.zip codet-ep2-part2-frames-2.zip --clobber
+  collect-fix:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifacts from Ep.2 fix run 46544892187
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p frames
+          gh run download 46544892187 --pattern "e2fix*" --dir frames
+          find frames -name "*.png" -exec mv {} frames/ \;
+          find frames -type d -empty -delete
+          ls frames/*.png | wc -l
+      - name: Zip and publish release codet-ep2-fix
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test $(ls frames/*.png | wc -l) -eq 306
+          cd frames
+          zip -q ../codet-ep2-fix-frames.zip *.png
+          cd ..
+          ls -la codet-ep2-fix-frames.zip
+          gh release view codet-ep2-fix >/dev/null 2>&1 || gh release create codet-ep2-fix --title "Krakatau-2 Ep.2 fix frames" --notes "306 frames replacing the three segfaulted slices (307-408, 2956-3057, 3670-3771)"
+          gh release upload codet-ep2-fix codet-ep2-fix-frames.zip --clobber
