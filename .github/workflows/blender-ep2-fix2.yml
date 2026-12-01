@@ -1,0 +1,142 @@
+name: blender-ep2-fix2
+
+on:
+  push:
+    paths:
+      - "blender-v3/scene_ep2_fix2.py"
+      - ".github/workflows/blender-ep2-fix2.yml"
+  workflow_dispatch:
+
+jobs:
+  fixA:
+    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-4.2
+          key: blender-4.2.3-linux-x64
+      - name: Install Blender
+        run: |
+          if [ ! -x ~/blender-4.2/blender ]; then
+            curl -sL -o /tmp/blender.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz \
+              || curl -sL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+            mkdir -p ~/blender-4.2
+            tar -xf /tmp/blender.tar.xz -C ~/blender-4.2 --strip-components=1
+          fi
+          ~/blender-4.2/blender --version
+      - name: Render fix2 slice A ${{ matrix.slice }} (frames 972-1149)
+        env:
+          SLICE_INDEX: ${{ matrix.slice }}
+          SLICE_TOTAL: 6
+          FIX_RANGE: A
+          OUT_DIR: ${{ github.workspace }}/out
+        run: ~/blender-4.2/blender -b --python blender-v3/scene_ep2_fix2.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2fix2A-${{ matrix.slice }}
+          path: out/*.png
+          if-no-files-found: error
+
+  fixB:
+    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-4.2
+          key: blender-4.2.3-linux-x64
+      - name: Install Blender
+        run: |
+          if [ ! -x ~/blender-4.2/blender ]; then
+            curl -sL -o /tmp/blender.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz \
+              || curl -sL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+            mkdir -p ~/blender-4.2
+            tar -xf /tmp/blender.tar.xz -C ~/blender-4.2 --strip-components=1
+          fi
+          ~/blender-4.2/blender --version
+      - name: Render fix2 slice B ${{ matrix.slice }} (frames 2349-2970)
+        env:
+          SLICE_INDEX: ${{ matrix.slice }}
+          SLICE_TOTAL: 10
+          FIX_RANGE: B
+          OUT_DIR: ${{ github.workspace }}/out
+        run: ~/blender-4.2/blender -b --python blender-v3/scene_ep2_fix2.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2fix2B-${{ matrix.slice }}
+          path: out/*.png
+          if-no-files-found: error
+
+  fixC:
+    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-4.2
+          key: blender-4.2.3-linux-x64
+      - name: Install Blender
+        run: |
+          if [ ! -x ~/blender-4.2/blender ]; then
+            curl -sL -o /tmp/blender.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz \
+              || curl -sL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+            mkdir -p ~/blender-4.2
+            tar -xf /tmp/blender.tar.xz -C ~/blender-4.2 --strip-components=1
+          fi
+          ~/blender-4.2/blender --version
+      - name: Render fix2 slice C ${{ matrix.slice }} (frames 2975-4073)
+        env:
+          SLICE_INDEX: ${{ matrix.slice }}
+          SLICE_TOTAL: 12
+          FIX_RANGE: C
+          OUT_DIR: ${{ github.workspace }}/out
+        run: ~/blender-4.2/blender -b --python blender-v3/scene_ep2_fix2.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2fix2C-${{ matrix.slice }}
+          path: out/*.png
+          if-no-files-found: error
+
+  collect:
+    timeout-minutes: 30
+    needs: [fixA, fixB, fixC]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2fix2*
+          path: frames
+          merge-multiple: true
+      - name: Zip split under 2 GiB and publish release codet-ep2-fix2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd frames
+          ls *.png | wc -l
+          zip -q ../codet-ep2-fix2-part1.zip frame_0*.png frame_1*.png frame_2*.png
+          zip -q ../codet-ep2-fix2-part2.zip frame_3*.png frame_4*.png
+          cd ..
+          ls -la codet-ep2-fix2-part*.zip
+          gh release view codet-ep2-fix2 >/dev/null 2>&1 || gh release create codet-ep2-fix2 -t "Krakatau-2 Ep.2 rework frames" -n "1,899 rework frames: A 972-1149 (lip-sync), B 2349-2970 (S4 tail), C 2975-4073 (mohawk fan). Split in 2 zips under the 2 GiB asset limit."
+          gh release upload codet-ep2-fix2 codet-ep2-fix2-part1.zip codet-ep2-fix2-part2.zip --clobber
